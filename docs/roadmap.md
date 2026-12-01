@@ -27,7 +27,8 @@
 - **Image thumbnails in Photos**: the CLI can't return them. Fetching full files
   just to draw a grid would be slow and use a lot of data, so the app doesn't
   do it silently.
-- **Flatpak and Snap**: not offered. The app ships as an AppImage and a `.deb`.
+- **Flatpak and Snap**: not offered. The app ships as an AppImage, a `.deb` and
+  through an apt repository.
 
 ## Done
 
@@ -45,4 +46,4 @@
 - Account email in the toolbar.
 - Sorting by name or date, with saved choices.
 - About with version checks for the app and the CLI.
-- Packaging: AppImage, `.deb` and an install script.
+- Packaging: AppImage, `.deb`, an apt repository and an install script.

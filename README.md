@@ -27,10 +27,24 @@ The full list, with limitations, is in [docs/features.md](docs/features.md).
 
 Pick one. Each needs the official `proton-drive` CLI as well.
 
-- **Debian, Ubuntu, Linux Mint**: download the `.deb` from the
+- **Debian, Ubuntu, Linux Mint**: install from the apt repository, so `apt upgrade`
+  keeps the app up to date (Debian 12+, Ubuntu 22.04+, Linux Mint 21+):
+
+  ```bash
+  sudo install -d -m 0755 /etc/apt/keyrings
+  sudo curl -fsSL https://apt.alexgor.com/key.asc -o /etc/apt/keyrings/agteamdev.asc
+  sudo curl -fsSL https://apt.alexgor.com/agteamdev.sources -o /etc/apt/sources.list.d/agteamdev.sources
+  sudo apt update
+  sudo apt install protondrive-gui
+  ```
+
+  The repository is run separately: [agteamdev/apt](https://github.com/agteamdev/apt).
+  You can also download the `.deb` from the
   [Releases page](https://github.com/al3xg0r/protondrive-gui/releases) and run
-  `sudo apt install ./protondrive-gui_<version>_amd64.deb`. It also installs the
-  official CLI, checked against Proton's SHA-512.
+  `sudo apt install ./protondrive-gui_<version>_amd64.deb`. From version 1.5.0 the
+  package also installs the official CLI during installation, checked against
+  Proton's SHA-512 (`apt policy protondrive-gui` shows which version the
+  repository offers).
 - **Any Linux**: download the AppImage from the
   [latest release](https://github.com/al3xg0r/protondrive-gui/releases/latest),
   make it executable and run it.

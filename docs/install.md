@@ -4,7 +4,41 @@ Pick the option that fits your system. All of them need the official
 Proton Drive CLI (`proton-drive`) at runtime; the GUI is only a window on top
 of it. See [CLI notes](cli.md).
 
+## apt repository (Debian, Ubuntu, Linux Mint)
+
+The easiest way on a Debian-based system, because `apt` then updates the app
+for you. The repository is run separately from this project, at
+[agteamdev/apt](https://github.com/agteamdev/apt), and supports Debian 12 or
+newer, Ubuntu 22.04 or newer and Linux Mint 21 or newer.
+
+```bash
+sudo install -d -m 0755 /etc/apt/keyrings
+sudo curl -fsSL https://apt.alexgor.com/key.asc -o /etc/apt/keyrings/agteamdev.asc
+sudo curl -fsSL https://apt.alexgor.com/agteamdev.sources -o /etc/apt/sources.list.d/agteamdev.sources
+sudo apt update
+```
+
+That adds the repository's signing key and its sources file, then refreshes the
+package lists. Now install it:
+
+```bash
+sudo apt install protondrive-gui
+```
+
+From then on it updates with the rest of your system:
+
+```bash
+sudo apt update && sudo apt upgrade
+```
+
+The package is the same kind of `.deb` described below. From version 1.5.0 it
+installs the official CLI during installation; `apt policy protondrive-gui`
+shows which version the repository offers. Remove it with
+`sudo apt remove protondrive-gui`.
+
 ## .deb package (Debian, Ubuntu, Linux Mint)
+
+If you'd rather not add a repository, download the package file instead.
 
 Download `protondrive-gui_<version>_amd64.deb` (or `arm64`) from the
 [Releases page](https://github.com/al3xg0r/protondrive-gui/releases) and open
@@ -33,8 +67,10 @@ fails, the app still installs and the message says where to get the CLI from
 - Built on Ubuntu 22.04, so it needs a system at least that recent (Ubuntu
   22.04, Debian 12, Linux Mint 21 or newer). The package declares the glibc
   version it needs, and `apt` refuses to install it on an older system.
-- There is no apt repository, so `apt upgrade` won't update it. Install the
-  newer `.deb` yourself. The About dialog tells you when a newer version is out.
+- A `.deb` you download and install by hand doesn't add the apt repository, so
+  `apt upgrade` won't update it. Install the newer `.deb` yourself, or use the
+  [apt repository](#apt-repository-debian-ubuntu-linux-mint) above. The About
+  dialog tells you when a newer version is out.
 
 To build it yourself on Debian, Ubuntu or Mint, run `./build-deb.sh` (needs
 `python3`, `pip` and `dpkg-deb`). Set `DEB_MAINTAINER="Name <you@example.com>"`
