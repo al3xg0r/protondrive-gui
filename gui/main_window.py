@@ -52,6 +52,7 @@ from .cli import DriveItem, ProtonDriveCLI, ProtonDriveNotFoundError
 from . import theme, updates
 from .folder_colors import FOLDER_COLORS, FolderColorStore
 from .listing_cache import ListingCache
+from .share_dialog import ShareDialog
 from .folder_picker import FolderPickerDialog
 from .icons import DRAWERS, make_icon, make_stateful_icon
 from .workers import Worker
@@ -1603,7 +1604,7 @@ class MainWindow(QMainWindow):
         if self.current_root == MY_FILES_ROOT:
             return [
                 ("Download", "download", lambda: self.download_selected(), True),
-                ("Share\u2026 (coming soon)", "shared", None, False),
+                ("Share\u2026", "shared", lambda: self._share_item(row), True),
                 None,
                 ("Move to folder\u2026", "folder", lambda: self._move_selected(), True),
                 ("Make a copy", "file", lambda: self._copy_selected(), True),
@@ -1832,6 +1833,17 @@ class MainWindow(QMainWindow):
             pairs.append((f"{parent}/{item.name}", new_name))
         self.statusBar().showMessage(f"Copying {len(pairs)} item(s) \u2026")
         self._start_worker(self.cli.copy_each, pairs, parent, on_finished=lambda _: self._refresh_after_change())
+
+    def _share_item(self, row: int):
+        if not self.cli:
+            return
+        item = self.items[row]
+        path = f"{self.current_path.rstrip('/')}/{item.name}"
+        dialog = ShareDialog(self, self.cli, self._start_worker, path, item.name)
+        dialog.load()
+        dialog.exec()
+        if dialog.changed:
+            self.refresh()  # the listing's "shared" flag may have changed
 
     def _show_properties(self, row: int):
         item = self.items[row]

@@ -134,6 +134,52 @@ class ProtonDriveCLI:
                 stderr=result.stderr,
             ) from e
 
+    # -- sharing -----------------------------------------------------------
+    # Documented at https://developer.proton.me/drive-cli/reference/sharing-status
+
+    def _run_sharing(self, args: list[str]) -> Optional[dict]:
+        """Runs a sharing command and returns the item's sharing settings, or
+        None when it isn't shared (the CLI prints "N/A" for that, not JSON)."""
+        out = self._run([*args, "--json"], json_output=False, timeout=120).strip()
+        if not out or out in ("N/A", '"N/A"', "null"):
+            return None
+        try:
+            data = json.loads(out)
+        except json.JSONDecodeError as e:
+            raise ProtonDriveError(f"Couldn't read the sharing settings:\n{out[:300]}") from e
+        return data if isinstance(data, dict) else None
+
+    def sharing_status(self, path: str) -> Optional[dict]:
+        return self._run_sharing(["sharing", "status", path])
+
+    def sharing_invite(
+        self,
+        path: str,
+        emails: list[str],
+        role: str = "viewer",
+        message: str = "",
+        include_name: bool = False,
+    ) -> Optional[dict]:
+        args = ["sharing", "invite"]
+        for email in emails:
+            args += ["--user", email]
+        args += ["--role", role]
+        if message:
+            args += ["--message", message]
+        if include_name:
+            args.append("--include-node-name")
+        return self._run_sharing([*args, path])
+
+    def sharing_remove(
+        self, path: str, emails: Optional[list[str]] = None, everyone: bool = False
+    ) -> Optional[dict]:
+        args = ["sharing", "remove"]
+        for email in emails or []:
+            args += ["--email", email]
+        if everyone:
+            args.append("--everyone")
+        return self._run_sharing([*args, path])
+
     # -- auth ---------------------------------------------------------------
 
     def auth_login(self) -> None:

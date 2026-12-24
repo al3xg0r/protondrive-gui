@@ -32,6 +32,10 @@ What the app does today. Anything not listed here is on the
   and emptying ask first.
 - **Shared by me / Shared with me**: browse only. Actions there are not enabled
   yet.
+- **Share** (right-click in My files): invite people by email as viewer, editor
+  or admin, with an optional message, see who has access or a pending
+  invitation, and remove access. Invite someone again to change their role. An
+  existing public link is shown; creating or changing one is done in the web app.
 
 ## Files and folders
 

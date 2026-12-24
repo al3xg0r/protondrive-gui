@@ -17,6 +17,7 @@ protocol and doesn't touch your login.
 - Sort by name or date
 - Copy, cut and paste; new folder and new file; move to Trash
 - Trash: restore, delete permanently, empty trash
+- Share files and folders by email, see who has access, remove access
 - Photos with real file names and sizes
 - Folder sizes, folder colours and a cached folder list for faster opening
 - Light and dark themes

@@ -3,6 +3,12 @@
 Notable changes per release. The full list is in the
 [GitHub releases](https://github.com/al3xg0r/protondrive-gui/releases).
 
+## Unreleased
+
+- **Share** from My files: invite people by email as viewer, editor or admin,
+  see who has access, and remove access. Public links are shown if they exist.
+- Input hints are readable in the dark theme.
+
 ## 1.6.0
 
 - A **+ New** menu in the sidebar, like the web app's: Upload file, Upload

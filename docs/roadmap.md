@@ -2,11 +2,16 @@
 
 ## Planned
 
-- **Sharing management**: invite people, see who has access, remove access,
-  create or remove share links, and accept or reject invitations. Waiting on the
-  role values and output formats from `proton-drive sharing invite --help` and
-  `sharing status --help`. Sharing someone else's content also needs different
-  actions (leave, unshare), and a wrong guess could change someone else's files.
+- **Fix: partial failures.** Move, trash, restore and delete only check the exit
+  code, but the CLI exits with `0` when some items fail. Read the per-item
+  results and report them.
+- **Fix: upload name conflicts.** When a name already exists, the CLI asks what
+  to do and the app can't answer. Offer replace, keep both, new version or skip.
+- **Sharing, the rest**: manage shares from Shared by me, leave a share, accept
+  or reject invitations, and public links.
+- **Computers**: a section for your devices (`/devices`).
+- **Faster commands** with the CLI's interactive shell, which keeps one session.
+  Needs measuring first.
 - **Search**. Possible by building a local index of names. The index would need
   refreshing, and changes made elsewhere would only show up after that.
 - **Shared sections**: rename, delete and restore there are deliberately not
@@ -37,6 +42,8 @@
 - Photos with real names and sizes.
 - A **+ New** menu like the web app's, with file and folder upload.
 - Trash: restore, permanent delete, empty trash, each with confirmation.
+- Sharing from My files: invite by email with a role, see who has access, remove
+  access.
 - Expandable folder tree under My files.
 - Folder sizes, folder colours, copy/cut/paste, a right-click menu for empty
   space, and new file.
