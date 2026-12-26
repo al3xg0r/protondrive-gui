@@ -3,7 +3,7 @@
 Notable changes per release. The full list is in the
 [GitHub releases](https://github.com/al3xg0r/protondrive-gui/releases).
 
-## Unreleased
+## 1.7.0
 
 - **Share** from My files: invite people by email as viewer, editor or admin,
   see who has access, and remove access. Public links are shown if they exist.
