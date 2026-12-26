@@ -8,6 +8,11 @@ Notable changes per release. The full list is in the
 - **Share** from My files: invite people by email as viewer, editor or admin,
   see who has access, and remove access. Public links are shown if they exist.
 - Input hints are readable in the dark theme.
+- Uploading or downloading a name that already exists now asks what to do,
+  instead of failing.
+- Move, copy, trash, restore and delete report items that failed, instead of
+  appearing to succeed.
+- About says the app is unofficial and not made by Proton.
 
 ## 1.6.0
 

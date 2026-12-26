@@ -44,6 +44,12 @@ What the app does today. Anything not listed here is on the
   aren't offered, because the CLI can't create Proton's own documents.
 - **Upload**: the Upload button, the New menu, or drag files onto the window.
   In My files you can also drag whole folders. Photos accepts files only.
+- **Existing names**: before uploading, or downloading over files on this
+  computer, the app asks what to do: keep both, skip, replace, upload as a new
+  version, or merge folders. The choice applies to everything in that transfer.
+  Downloading never offers to delete a whole local folder.
+- **Partial failures**: if some items of a move, copy, trash, restore or delete
+  fail, the app lists them.
 - **Download** a selection to a folder you choose, with a progress bar. The
   progress bar reads the CLI's live output, which isn't a documented format, so
   it can stop working after a CLI update.

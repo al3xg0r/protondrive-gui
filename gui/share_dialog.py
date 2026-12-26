@@ -171,7 +171,7 @@ class ShareDialog(QDialog):
 
         def failed(error):
             self._busy = False
-            self.status_label.setText(f"That didn\u2019t work: {error}")
+            self.status_label.setText(f"That didn\u2019t work: {error.split(chr(10) + chr(10) + 'Traceback')[0]}")
             self._update_buttons()
 
         self._run(fn, *args, on_finished=finished, on_error=failed, **kwargs)

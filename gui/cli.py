@@ -38,6 +38,10 @@ class ProtonDriveError(RuntimeError):
         self.stderr = stderr
 
 
+class PartialFailureError(ProtonDriveError):
+    """Some items of a command on several items failed; the rest went through."""
+
+
 class ProtonDriveNotFoundError(RuntimeError):
     """Raised when the proton-drive binary can't be located."""
 
@@ -269,32 +273,71 @@ class ProtonDriveCLI:
         data = self._run(["filesystem", "size", path]) or {}
         return int(data.get("size") or 0), int(data.get("numberOfDescendants") or 0)
 
-    def move(self, paths: list[str], target_parent: str) -> None:
-        """`filesystem move sourcePath... targetParentPath`."""
-        self._run(["filesystem", "move", *paths, target_parent], json_output=False)
+    # -- commands on several items ----------------------------------------
+    #
+    # They report each item separately and exit with 0 even if some fail, so
+    # the results have to be read:
+    # https://developer.proton.me/drive-cli/guides/scripting#results-of-batch-commands
+    # `labels` maps a node uid to the name to show for it.
 
-    def copy_each(self, pairs: list[tuple[str, str]], target_parent: str) -> None:
+    def _batch_failures(self, args: list[str], labels: Optional[dict] = None) -> list[str]:
+        results = self._run(args)
+        failures = []
+        for result in results if isinstance(results, list) else []:
+            if not isinstance(result, dict) or result.get("ok") is not False:
+                continue
+            error = result.get("error")
+            if isinstance(error, dict):
+                error = error.get("message") or json.dumps(error)
+            name = (labels or {}).get(result.get("uid")) or "An item"
+            failures.append(f"{name}: {error or 'failed'}")
+        return failures
+
+    @staticmethod
+    def _raise_failures(failures: list[str], total: int, verb: str) -> None:
+        if not failures:
+            return
+        shown = "\n".join(failures[:10])
+        if len(failures) > 10:
+            shown += f"\n\u2026 and {len(failures) - 10} more"
+        raise PartialFailureError(f"Couldn't {verb} {len(failures)} of {total} item(s):\n\n{shown}")
+
+    def move(self, paths: list[str], target_parent: str, labels: Optional[dict] = None) -> None:
+        """`filesystem move sourcePath... targetParentPath`."""
+        failures = self._batch_failures(["filesystem", "move", *paths, target_parent], labels)
+        self._raise_failures(failures, len(paths), "move")
+
+    def copy_each(
+        self, pairs: list[tuple[str, str]], target_parent: str, labels: Optional[dict] = None
+    ) -> None:
         """Copies each (source, new_name) into target_parent. `filesystem copy`
         takes -n NAME for the copy's name, so each item gets its own call."""
+        failures: list[str] = []
         for source, new_name in pairs:
-            self._run(
-                ["filesystem", "copy", "-n", new_name, source, target_parent],
-                json_output=False,
+            failures += self._batch_failures(
+                ["filesystem", "copy", "-n", new_name, source, target_parent], labels
             )
+        self._raise_failures(failures, len(pairs), "copy")
 
-    def trash(self, paths: list[str]) -> None:
+    def trash(self, paths: list[str], labels: Optional[dict] = None) -> None:
         """Moves items to Trash (reversible from within Proton Drive) —
         deliberately not wired to the CLI's separate, permanent
         `filesystem delete` command."""
-        self._run(["filesystem", "trash", *paths], json_output=False)
+        self._raise_failures(
+            self._batch_failures(["filesystem", "trash", *paths], labels), len(paths), "trash"
+        )
 
-    def restore(self, paths: list[str]) -> None:
-        self._run(["filesystem", "restore", *paths], json_output=False)
+    def restore(self, paths: list[str], labels: Optional[dict] = None) -> None:
+        self._raise_failures(
+            self._batch_failures(["filesystem", "restore", *paths], labels), len(paths), "restore"
+        )
 
-    def delete(self, paths: list[str]) -> None:
-        """Permanent, per-item delete — confirmed via `--help` as
-        `filesystem delete`. Unlike trash(), not reversible."""
-        self._run(["filesystem", "delete", *paths], json_output=False)
+    def delete(self, paths: list[str], labels: Optional[dict] = None) -> None:
+        """Permanent, per-item delete — `filesystem delete`. Unlike trash(),
+        not reversible."""
+        self._raise_failures(
+            self._batch_failures(["filesystem", "delete", *paths], labels), len(paths), "delete"
+        )
 
     def empty_trash(self) -> None:
         """Permanent — confirmed via `--help` as `filesystem empty-trash`,
@@ -385,14 +428,41 @@ class ProtonDriveCLI:
         lines = [ln.strip() for ln in text.split("\n") if ln.strip()]
         return "\n".join(lines[-max_lines:])
 
-    def upload_with_progress(self, local_paths: list[str], remote_dir: str, on_progress) -> None:
-        self._run_streaming(["filesystem", "upload", *local_paths, remote_dir], on_progress)
+    @staticmethod
+    def _conflict_flags(file_strategy: Optional[str], folder_strategy: Optional[str]) -> list[str]:
+        flags = []
+        if file_strategy:
+            flags += ["--file-conflict-strategy", file_strategy]
+        if folder_strategy:
+            flags += ["--folder-conflict-strategy", folder_strategy]
+        return flags
 
-    def download_with_progress(self, remote_paths: list[str], local_dir: str, on_progress) -> list[str]:
+    def upload_with_progress(
+        self,
+        local_paths: list[str],
+        remote_dir: str,
+        on_progress,
+        file_strategy: Optional[str] = None,
+        folder_strategy: Optional[str] = None,
+    ) -> None:
+        flags = self._conflict_flags(file_strategy, folder_strategy)
+        self._run_streaming(["filesystem", "upload", *flags, *local_paths, remote_dir], on_progress)
+
+    def download_with_progress(
+        self,
+        remote_paths: list[str],
+        local_dir: str,
+        on_progress,
+        file_strategy: Optional[str] = None,
+        folder_strategy: Optional[str] = None,
+    ) -> list[str]:
         """Returns the names of items the CLI skipped. It exits 0 for these,
         so the only sign is the "Skipped:" section of its transfer summary —
         e.g. Proton's own native sheets/docs, which it can't download."""
-        output = self._run_streaming(["filesystem", "download", *remote_paths, local_dir], on_progress)
+        flags = self._conflict_flags(file_strategy, folder_strategy)
+        output = self._run_streaming(
+            ["filesystem", "download", *flags, *remote_paths, local_dir], on_progress
+        )
         return self._parse_skipped(output)
 
     @staticmethod

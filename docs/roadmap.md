@@ -2,11 +2,6 @@
 
 ## Planned
 
-- **Fix: partial failures.** Move, trash, restore and delete only check the exit
-  code, but the CLI exits with `0` when some items fail. Read the per-item
-  results and report them.
-- **Fix: upload name conflicts.** When a name already exists, the CLI asks what
-  to do and the app can't answer. Offer replace, keep both, new version or skip.
 - **Sharing, the rest**: manage shares from Shared by me, leave a share, accept
   or reject invitations, and public links.
 - **Computers**: a section for your devices (`/devices`).

@@ -4,7 +4,7 @@ A desktop window for Proton Drive on Linux. It runs on top of Proton's official
 command-line client (`proton-drive`): the app doesn't reimplement any Proton
 protocol and doesn't touch your login.
 
-> **Not affiliated with Proton AG.** This is a third-party client.
+> **Not affiliated with Proton AG.** This is an unofficial, third-party client.
 
 > **Linux only.** Built and tested on Linux.
 

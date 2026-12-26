@@ -9,6 +9,7 @@ import os
 import re
 import shutil
 import tempfile
+from functools import partial
 import time
 from pathlib import Path, PurePosixPath
 
@@ -53,6 +54,7 @@ from . import theme, updates
 from .folder_colors import FOLDER_COLORS, FolderColorStore
 from .listing_cache import ListingCache
 from .share_dialog import ShareDialog
+from .conflicts import ask_strategies, find_conflicts
 from .folder_picker import FolderPickerDialog
 from .icons import DRAWERS, make_icon, make_stateful_icon
 from .workers import Worker
@@ -1735,7 +1737,7 @@ class MainWindow(QMainWindow):
                 self._refresh_after_change()
 
             self.statusBar().showMessage(f"Moving {len(paths)} item(s) \u2026")
-            self._start_worker(self.cli.move, paths, target, on_finished=moved)
+            self._start_batch(self.cli.move, paths, target, on_finished=moved)
         else:
             taken = set(existing)
             pairs = []
@@ -1744,13 +1746,16 @@ class MainWindow(QMainWindow):
                 taken.add(new_name)
                 pairs.append((src, new_name))
             self.statusBar().showMessage(f"Copying {len(pairs)} item(s) \u2026")
-            self._start_worker(self.cli.copy_each, pairs, target,
+            self._start_batch(self.cli.copy_each, pairs, target,
                                on_finished=lambda _: self._refresh_after_change())
 
     def _new_file(self):
         name, ok = QInputDialog.getText(self, "New file", "File name:", text="New file.txt")
         name = name.strip()
         if not ok or not name or "/" in name or not self.cli:
+            return
+        if any(item.name == name for item in self.items):
+            QMessageBox.warning(self, "New file", f"\u201c{name}\u201d already exists here.")
             return
         # The CLI has no "create empty file" command, so an empty local file is
         # uploaded under the chosen name, then the temporary copy is removed.
@@ -1802,7 +1807,7 @@ class MainWindow(QMainWindow):
                     QMessageBox.warning(self, "Move to folder", "A folder can't be moved into itself.")
                     return False
             self.statusBar().showMessage(f"Moving {len(sources)} item(s) \u2026")
-            self._start_worker(self.cli.move, sources, target, on_finished=lambda _: self._refresh_after_change())
+            self._start_batch(self.cli.move, sources, target, on_finished=lambda _: self._refresh_after_change())
             return True
 
         dialog = FolderPickerDialog(
@@ -1832,7 +1837,7 @@ class MainWindow(QMainWindow):
                 new_name = f"{p.stem} (copy){p.suffix}"
             pairs.append((f"{parent}/{item.name}", new_name))
         self.statusBar().showMessage(f"Copying {len(pairs)} item(s) \u2026")
-        self._start_worker(self.cli.copy_each, pairs, parent, on_finished=lambda _: self._refresh_after_change())
+        self._start_batch(self.cli.copy_each, pairs, parent, on_finished=lambda _: self._refresh_after_change())
 
     def _share_item(self, row: int):
         if not self.cli:
@@ -1922,7 +1927,7 @@ class MainWindow(QMainWindow):
             return
         paths = [f"{self.current_path.rstrip('/')}/{self.items[r].name}" for r in rows]
         self.statusBar().showMessage(f"Moving {len(paths)} item(s) to Trash \u2026")
-        self._start_worker(self.cli.trash, paths, on_finished=lambda _: self._refresh_after_change())
+        self._start_batch(self.cli.trash, paths, on_finished=lambda _: self._refresh_after_change())
 
     def _restore_selected(self):
         rows = self._selected_rows()
@@ -1930,7 +1935,7 @@ class MainWindow(QMainWindow):
             return
         paths = [f"{self.current_path.rstrip('/')}/{self.items[r].name}" for r in rows]
         self.statusBar().showMessage(f"Restoring {len(paths)} item(s) \u2026")
-        self._start_worker(self.cli.restore, paths, on_finished=lambda _: self._refresh_after_change())
+        self._start_batch(self.cli.restore, paths, on_finished=lambda _: self._refresh_after_change())
 
     def _permanently_delete_selected(self):
         rows = self._selected_rows()
@@ -1949,7 +1954,7 @@ class MainWindow(QMainWindow):
             return
         paths = [f"{self.current_path.rstrip('/')}/{self.items[r].name}" for r in rows]
         self.statusBar().showMessage(f"Deleting {len(paths)} item(s) permanently \u2026")
-        self._start_worker(self.cli.delete, paths, on_finished=lambda _: self._refresh_after_change())
+        self._start_batch(self.cli.delete, paths, on_finished=lambda _: self._refresh_after_change())
 
     def empty_trash(self):
         if not self.cli:
@@ -2175,6 +2180,16 @@ class MainWindow(QMainWindow):
         self._probe_queue.insert(0, path)
         self._pump_subfolder_probe()
 
+    def _start_batch(self, fn, *args, on_finished):
+        """For commands on several items: names are passed along so a partial
+        failure can say which items it was."""
+        labels = {i.raw["uid"]: i.name for i in self.items if i.raw and i.raw.get("uid")}
+        self._start_worker(fn, *args, labels=labels, on_finished=on_finished, on_error=self._on_batch_error)
+
+    def _on_batch_error(self, message: str):
+        self._on_error(message.split("\n\nTraceback")[0])
+        self._refresh_after_change()  # some items may have gone through
+
     def _refresh_after_change(self):
         """Any change inside My files makes cached folder sizes unreliable:
         drop them, invalidate queued/running counts, then reload the listing."""
@@ -2296,7 +2311,8 @@ class MainWindow(QMainWindow):
             f"<p style='margin:0 0 12px 0'>{gui_line}</p>"
             f"<p style='margin:0 0 12px 0'>{cli_line}</p>"
             f"{whats_new}"
-            "A free desktop client for the official Proton Drive CLI, for noncommercial use.<br><br>"
+            "An unofficial desktop client for the official Proton Drive CLI, for noncommercial use. "
+            "It is not made by Proton and is not affiliated with Proton AG.<br><br>"
             + " &nbsp;\u00b7&nbsp; ".join(
                 f'<a href="{url}">{label}</a>' for label, url in ABOUT_LINKS
             )
@@ -2354,6 +2370,31 @@ class MainWindow(QMainWindow):
     def _upload_paths(self, paths: list[str]):
         if not self.cli:
             return
+        if self.current_root == PHOTOS_ROOT:
+            self._transfer_upload(paths, self.cli.photo_upload_with_progress)
+            return
+        target = self.current_path
+
+        def checked(existing):
+            entries = [(os.path.basename(p.rstrip("/")), os.path.isdir(p)) for p in paths]
+            files, folders = find_conflicts(entries, {item.name for item in existing})
+            upload = self.cli.upload_with_progress
+            if files or folders:
+                chosen = ask_strategies(self, files, folders)
+                if chosen is None:
+                    self.statusBar().showMessage("Upload cancelled", 3000)
+                    return
+                upload = partial(upload, file_strategy=chosen[0], folder_strategy=chosen[1])
+            self._transfer_upload(paths, upload, target)
+
+        # A live listing, not the cached one: a missed name would fail the upload.
+        self.statusBar().showMessage("Checking for existing names\u2026")
+        self._start_worker(
+            self.cli.list_dir, target, on_finished=checked,
+            on_error=lambda message: self._on_error(message.split("\n\nTraceback")[0]),
+        )
+
+    def _transfer_upload(self, paths: list[str], upload, *target):
         dialog = self._make_progress_dialog(f"Uploading {len(paths)} file(s)\u2026")
 
         def _done(_):
@@ -2362,25 +2403,17 @@ class MainWindow(QMainWindow):
 
         def _err(message):
             dialog.close()
-            self._on_error(message)
+            self._on_error(message.split("\n\nTraceback")[0])
+            self._refresh_after_change()  # some files may have been uploaded
 
-        if self.current_root == PHOTOS_ROOT:
-            self._start_streaming_worker(
-                self.cli.photo_upload_with_progress,
-                paths,
-                on_progress=lambda p, n, s: self._on_transfer_progress(dialog, p, n, s),
-                on_finished=_done,
-                on_error=_err,
-            )
-        else:
-            self._start_streaming_worker(
-                self.cli.upload_with_progress,
-                paths,
-                self.current_path,
-                on_progress=lambda p, n, s: self._on_transfer_progress(dialog, p, n, s),
-                on_finished=_done,
-                on_error=_err,
-            )
+        self._start_streaming_worker(
+            upload,
+            paths,
+            *target,
+            on_progress=lambda p, n, s: self._on_transfer_progress(dialog, p, n, s),
+            on_finished=_done,
+            on_error=_err,
+        )
 
     def download_selected(self):
         if not self.cli:
@@ -2394,12 +2427,26 @@ class MainWindow(QMainWindow):
         if not target_dir:
             return
 
+        download = self.cli.download_with_progress
+        chosen = None
+        if self.current_root != PHOTOS_ROOT:
+            entries = [(self.items[r].name, self.items[r].is_folder) for r in rows]
+            on_disk = {n for n, _ in entries if os.path.lexists(os.path.join(target_dir, n))}
+            files, folders = find_conflicts(entries, on_disk)
+            if files or folders:
+                chosen = ask_strategies(self, files, folders, download=True)
+                if chosen is None:
+                    return
+                download = partial(download, file_strategy=chosen[0], folder_strategy=chosen[1])
+
         dialog = self._make_progress_dialog(f"Downloading {len(rows)} file(s)\u2026")
 
         def _done(skipped):
             dialog.close()
             skipped = skipped or []
-            if skipped:
+            if skipped and chosen and "skip" in chosen:
+                self.statusBar().showMessage(f"Download complete, {len(skipped)} item(s) skipped", 6000)
+            elif skipped:
                 listing = "\n".join(f"\u2022 {name}" for name in skipped)
                 QMessageBox.warning(
                     self,
@@ -2438,7 +2485,7 @@ class MainWindow(QMainWindow):
             f"{self.current_path.rstrip('/')}/{self.items[row].name}" for row in rows
         ]
         self._start_streaming_worker(
-            self.cli.download_with_progress,
+            download,
             remote_paths,
             target_dir,
             on_progress=lambda p, n, s: self._on_transfer_progress(dialog, p, n, s),

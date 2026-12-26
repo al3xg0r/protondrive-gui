@@ -38,6 +38,10 @@ proton-drive filesystem list /my-files --json
 - **Interactive shell**: running `proton-drive` with no arguments keeps one
   session for all commands, so they start faster.
 
+The app reads the per-item results of `move`, `copy`, `trash`, `restore` and
+`delete`, and passes a conflict strategy to `upload` and `download` when a name
+already exists.
+
 ## Used by the app
 
 - `filesystem list`, `info`, `size`, `create-folder`, `upload`, `download`,
