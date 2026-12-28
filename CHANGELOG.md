@@ -3,6 +3,11 @@
 Notable changes per release. The full list is in the
 [GitHub releases](https://github.com/al3xg0r/protondrive-gui/releases).
 
+## Unreleased
+
+- The sidebar folder tree is remembered across restarts: whether it's open and
+  which folders are expanded.
+
 ## 1.7.0
 
 - **Share** from My files: invite people by email as viewer, editor or admin,

@@ -21,8 +21,8 @@ What the app does today. Anything not listed here is on the
 - **List and grid views**, remembered across launches. Folders are amber
   unless you give them a colour; photos, videos, spreadsheets, archives, audio
   and other files each have their own icon colour, the same in every section.
-- **Remembers** the last section and folder you were in, and the window size
-  and position.
+- **Remembers** the last section and folder you were in, the window size and
+  position, whether the folder tree is open and which folders are expanded in it.
 - **Folder listings are cached** on this computer, so a folder you've opened
   before appears at once while the live listing loads. See
   [Privacy and local data](#privacy-and-local-data).
@@ -93,7 +93,7 @@ through the official CLI, with one exception described below.
 | Folder listings (names, sizes, dates) | `~/.cache/protondrive-gui/listings.json` | You log out, or you delete the file. My files entries are also dropped after any change made in the app. |
 | Folder colours (keyed by folder id) | `~/.config/protondrive-gui/folder_colors.json` | You set a folder back to Default, or delete the file. |
 | Folder size counts | in the settings file | Refreshed after an hour, or after a change made in the app. |
-| Window, section and view settings | Qt settings for `protondrive-gui` | You delete them. |
+| Window, section, view and folder tree settings (including paths of expanded folders, cleared on logout) | Qt settings for `protondrive-gui` | You delete them. |
 
 The cache and colour files are readable only by you. They hold file and folder
 names, so delete them if you don't want those kept on disk.

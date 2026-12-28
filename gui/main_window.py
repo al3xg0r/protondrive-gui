@@ -487,6 +487,10 @@ class MainWindow(QMainWindow):
         self._size_queue: list[str] = []
         self._size_busy = False
         self._size_gen = 0
+        # Sidebar tree as the person left it: shown or hidden, and which folders
+        # were expanded.
+        self._tree_open = str(self._settings.value("tree_open", "false")).lower() == "true"
+        self._tree_expanded = self._load_tree_expanded()
         self._tree_children: dict[str, list[str]] = {}
         self._probe_queue: list[str] = []
         self._probe_busy = False
@@ -795,9 +799,10 @@ class MainWindow(QMainWindow):
                 sidebar_layout.addWidget(self.folder_tree)
                 self._toggle_folder_tree_arrow(getattr(self, "_tree_open", False))
                 action.toggled.connect(lambda _=False: self._sync_my_files_row())
-                if getattr(self, "_tree_open", False) and self.cli:
+                if self._tree_open:
                     self.folder_tree.setVisible(True)
-                    self._load_tree_roots()
+                    if self.cli:  # at startup the login check loads it instead
+                        self._load_tree_roots()
             else:
                 sidebar_layout.addWidget(button)
             self.root_actions[root] = action
@@ -1065,6 +1070,7 @@ class MainWindow(QMainWindow):
             self._tree_hover_timer.setSingleShot(True)
             self._tree_hover_timer.timeout.connect(self._tree_hover_check)
         tree.itemExpanded.connect(self._on_tree_expanded)
+        tree.itemCollapsed.connect(self._on_tree_collapsed)
         tree.itemClicked.connect(self._on_tree_clicked)
         tree.setVisible(False)
         return tree
@@ -1113,8 +1119,23 @@ class MainWindow(QMainWindow):
         self._tree_toggle.setIcon(self._icon(name, size=14, color=colour))
         self._tree_toggle.setToolTip("Hide folders" if self._tree_open_flag() else "Show folders")
 
+    def _load_tree_expanded(self) -> set:
+        try:
+            paths = json.loads(str(self._settings.value("tree_expanded", "[]")))
+        except ValueError:
+            return set()
+        return {p for p in paths if isinstance(p, str)} if isinstance(paths, list) else set()
+
+    def _save_tree_expanded(self):
+        self._settings.setValue("tree_expanded", json.dumps(sorted(self._tree_expanded)))
+
+    def _on_tree_collapsed(self, node):
+        self._tree_expanded.discard(node.data(0, Qt.UserRole))
+        self._save_tree_expanded()
+
     def _toggle_folder_tree(self, open_: bool):
         self._tree_open = open_
+        self._settings.setValue("tree_open", "true" if open_ else "false")
         self._toggle_folder_tree_arrow(open_)
         self.folder_tree.setVisible(open_)
         if open_ and self.cli:
@@ -1163,6 +1184,8 @@ class MainWindow(QMainWindow):
         names = self._tree_children.get(path)
         if names:
             node.addChild(QTreeWidgetItem([""]))
+            if path in self._tree_expanded:
+                node.setExpanded(True)  # loads its children, and so on down
 
     def _queue_subfolder_probe(self, path: str):
         if path in self._tree_children or path in self._probe_queue:
@@ -1199,6 +1222,8 @@ class MainWindow(QMainWindow):
         self._pump_subfolder_probe()
 
     def _on_tree_expanded(self, node):
+        self._tree_expanded.add(node.data(0, Qt.UserRole))
+        self._save_tree_expanded()
         if node.data(0, Qt.UserRole + 1):
             return
         node.setData(0, Qt.UserRole + 1, True)
@@ -1228,6 +1253,7 @@ class MainWindow(QMainWindow):
         for name in names:
             self._add_tree_node(node, f"{path}/{name}", name)
         self._fit_tree_height()
+        self._sync_tree_selection()
 
     def _fit_tree_height(self):
         tree = self.folder_tree
@@ -2228,7 +2254,12 @@ class MainWindow(QMainWindow):
         if logged_in:
             if then_refresh:
                 self.refresh()
+            if self._tree_open:
+                self._load_tree_roots()
         else:
+            self.folder_tree.clear()
+            self._tree_children = {}
+            self._fit_tree_height()
             self.table.setRowCount(0)
             self.grid.clear()
             self.account_email = None
@@ -2261,6 +2292,8 @@ class MainWindow(QMainWindow):
 
     def logout(self):
         self.listing_cache.clear()
+        self._tree_expanded = set()  # folder names shouldn't outlive the session
+        self._save_tree_expanded()
         if not self.cli:
             return
         self.statusBar().showMessage("Logging out \u2026")
