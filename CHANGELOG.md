@@ -3,10 +3,10 @@
 Notable changes per release. The full list is in the
 [GitHub releases](https://github.com/al3xg0r/protondrive-gui/releases).
 
-## Unreleased
+## 1.7.1
 
-- The sidebar folder tree is remembered across restarts: whether it's open and
-  which folders are expanded.
+- Fixed: the sidebar folder tree now stays as you left it after a restart,
+  including whether it's open and which folders are expanded.
 
 ## 1.7.0
 
